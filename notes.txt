@@ -1,0 +1,54 @@
+- SettingsProvider (interface)
+What it is: A small contract that a plugin implements to “provide” its configuration to the framework.
+Why it exists: The framework needs a way to discover all features (Music, Hours, …) at startup, without hardcoding them. Spring will find beans that implement this interface.
+What it does: It has one method, getConfig(), which returns a SettingsConfig describing that feature.
+
+Ny Question: How will Spring find implementations of SettingsProvider?
+Answer by GitHub Copilot:
+Spring uses component scanning to automatically detect classes annotated with @Component, @Service, or other stereotype annotations.
+When a class implements the SettingsProvider interface and is annotated appropriately, Spring will register it as a bean in the application context.
+During application startup, Spring will scan the specified packages for these annotated classes, allowing it to discover all implementations of the SettingsProvider interface without hardcoding them.
+This enables a modular and extensible architecture where new features can be added simply by creating new classes that implement the SettingsProvider interface and annotating them for component scanning.
+
+***************************
+- SettingsConfig (data holder)
+What it is: A small, immutable configuration object that bundles together everything the framework needs for a specific settings type.
+Fields typically include:
+id: Unique string per feature, e.g., “music-settings” or “hours-settings”
+dtoClass: The DTO Java class (for JSON binding in the controller)
+modelClass: The Model Java class (for storage/validation)
+mapper: The SettingsMapper instance (DTO ↔ Model)
+validator: The SettingsValidator instance (Model rules)
+Why it exists: The controller and service are generic; they don’t know about your concrete classes.
+At runtime they look up the SettingsConfig for a given id and then use its mapper/validator/classes to process the request.
+
+Additional note by GitHub Copilot:
+What it does: It just holds data. It has no methods beyond getters.
+
+***************************
+- SettingsMapper<D, M> (interface)
+What it is: Generic mapping contract to convert between API DTO (D) and internal Model (M).
+Why it exists: The controller receives DTOs, but we store/validate Models. We need a clean way to go back and forth without the framework knowing concrete types.
+What it does: It has two methods:
+M toModel(D dto): Converts a DTO to a Model.
+D toDto(M model): Converts a Model to a DTO.
+
+***************************
+- SettingsValidator<M> (interface) and ValidationException
+What it is: Contract for business validation on the internal Model.
+Why it exists: Validation rules differ by feature. The framework calls the validator if provided; if validation fails, it throws ValidationException and the controller returns 400.
+
+What it does: It has one method:
+void validate(M model) throws ValidationException: Validates the model and throws if invalid.
+ValidationException: A custom exception that indicates validation errors. It typically contains details about what went wrong during validation.
+
+***************************
+- GenericSettingsController (single REST controller)
+What it is: The only controller you write once in the framework.
+Endpoints: PUT/GET/DELETE /api/settings/{settingsId}
+What it does:
+Reads X-Tenant-Id header
+Looks up SettingsConfig by settingsId
+Converts request JSON to the config’s DTO type (using ObjectMapper)
+Calls service to upsert/get/delete
+Maps errors to HTTP responses consistently
